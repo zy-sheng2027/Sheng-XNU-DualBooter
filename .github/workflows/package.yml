@@ -391,6 +391,30 @@ jobs:
             --output-dir dualboot-images \
             --patch-report "$PATCH_REPORT"
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: build unixnu root image
+        env:
+          MACOS_PARTITION_GIB: ${{ inputs.macos_partition_gib }}
+        run: |
+          python3 tools/make_unixnu_root.py \
+            --device device \
+            --partition-gib "$MACOS_PARTITION_GIB" \
+            --output unixnu-root.img
+          sha256sum unixnu-root.img | tee unixnu-root.sha256
+          ls -l unixnu-root.img
+
+      - name: unixnu root image
+        uses: actions/upload-artifact@v4
+        with:
+          name: unixnu-root-${{ inputs.macos_partition_gib }}gi
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            unixnu-root.img
+            unixnu-root.sha256
       - name: dual-boot images
         uses: actions/upload-artifact@v4
         with:
