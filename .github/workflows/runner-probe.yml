@@ -1,0 +1,32 @@
+name: runner-probe
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-14, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - name: report
+        run: |
+          echo "runner-label=${{ matrix.runner }}"
+          uname -m
+          sw_vers
+          echo "--- Xcodes ---"
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
+          echo "--- default xcode ---"
+          DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -version || true
+          DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun --sdk iphoneos --show-sdk-version || true
+          echo "--- newest xcode_26 if any ---"
+          for a in $(ls -d /Applications/Xcode_26*.app 2>/dev/null); do
+            echo "$a"
+            DEVELOPER_DIR="$a/Contents/Developer" xcodebuild -version || true
+            DEVELOPER_DIR="$a/Contents/Developer" xcrun --sdk iphoneos --show-sdk-version || true
+          done
