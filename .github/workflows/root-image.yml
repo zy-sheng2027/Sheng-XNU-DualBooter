@@ -1,0 +1,83 @@
+name: unixnu-root-image
+# 只生成 macOS 根镜像（unixnu-root.img），不含 kernel/boot 构建，可在 Intel macOS runner 上跑。
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner label (macos-15-intel / macos-latest / macos-26)"
+        type: string
+        default: "macos-15-intel"
+      macos_partition_gib:
+        description: "unixnu GPT partition size in GiB (must match device)"
+        type: string
+        default: "80"
+      data_size_gib:
+        description: "Data volume size in GiB"
+        type: string
+        default: "60"
+
+permissions:
+  contents: read
+
+jobs:
+  root:
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out UniXNU-sheng
+        uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU-sheng
+          ref: main
+          path: UniXNU-sheng
+          submodules: recursive
+
+      - name: Check out UniXNU
+        uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU
+          ref: main
+          path: UniXNU
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: tools
+        run: |
+          brew install blacktop/tap/ipsw zstd || true
+          command -v ipsw || echo "ipsw missing"
+          uname -m; sw_vers; df -h /
+
+      - name: patch device layout
+        env:
+          GIB: ${{ inputs.macos_partition_gib }}
+          DGIB: ${{ inputs.data_size_gib }}
+        run: |
+          python3 tools/patch_unixnu_sheng.py UniXNU-sheng \
+            --partition-gib "$GIB" --data-gib "$DGIB" \
+            --report "$RUNNER_TEMP/unixnu-patch.json"
+
+      - name: build root image
+        env:
+          GIB: ${{ inputs.macos_partition_gib }}
+        run: |
+          python3 tools/make_unixnu_root.py \
+            --unixnu UniXNU --device UniXNU-sheng \
+            --partition-gib "$GIB" \
+            --output unixnu-root.img
+          shasum -a 256 unixnu-root.img | tee unixnu-root.sha256
+          ls -lh unixnu-root.img
+
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: unixnu-root-${{ inputs.macos_partition_gib }}gi-${{ inputs.runner }}
+          retention-days: 2
+          if-no-files-found: error
+          path: |
+            unixnu-root.img
+            unixnu-root.sha256
