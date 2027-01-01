@@ -44,6 +44,10 @@ on:
         required: true
         type: string
         default: "128"
+      runner:
+        description: "Hosted macOS runner label override (macos-26 / macos-15 / macos-latest)"
+        type: string
+        default: "macos-26"
       unique_chip_id:
         description: "Optional 8-hex-digit platform seed (empty: secret UNIXNU_UNIQUE_CHIP_ID, else default 00000001)"
         type: string
@@ -66,7 +70,7 @@ concurrency:
 
 jobs:
   package:
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 360
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
