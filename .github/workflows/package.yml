@@ -403,8 +403,11 @@ jobs:
             --device device \
             --partition-gib "$MACOS_PARTITION_GIB" \
             --output unixnu-root.img
-          sha256sum unixnu-root.img | tee unixnu-root.sha256
           ls -l unixnu-root.img
+          zstd -T0 -6 --sparse unixnu-root.img -o unixnu-root.img.zst
+          rm -f unixnu-root.img
+          sha256sum unixnu-root.img.zst | tee unixnu-root.sha256
+          ls -l unixnu-root.img.zst
 
       - name: unixnu root image
         uses: actions/upload-artifact@v4
@@ -413,7 +416,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
           path: |
-            unixnu-root.img
+            unixnu-root.img.zst
             unixnu-root.sha256
       - name: dual-boot images
         uses: actions/upload-artifact@v4
